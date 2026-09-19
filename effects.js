@@ -1,0 +1,22 @@
+(()=>{
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)'),fine=matchMedia('(hover: hover) and (pointer: fine)'),body=document.body,hero=document.querySelector('.hero');
+ if(!hero)return;
+ const active=()=>!reduce.matches&&!body.classList.contains('paused');
+ body.classList.add('fx-enabled');
+ const loader=document.createElement('div');loader.className='fx-loader';loader.setAttribute('aria-hidden','true');body.append(loader);setTimeout(()=>loader.remove(),1000);
+ const cursor=document.createElement('div');cursor.className='fx-cursor';cursor.setAttribute('aria-hidden','true');body.append(cursor);
+ let cx=0,cy=0,tx=0,ty=0,cursorFrame=0;
+ function moveCursor(){cursorFrame=0;if(!active()||!fine.matches)return;cx+=(tx-cx)*.22;cy+=(ty-cy)*.22;cursor.style.transform=`translate3d(${cx}px,${cy}px,0)`;if(Math.abs(tx-cx)+Math.abs(ty-cy)>.1)cursorFrame=requestAnimationFrame(moveCursor)}
+ document.addEventListener('pointermove',e=>{if(!active()||!fine.matches||e.pointerType==='touch')return;tx=e.clientX;ty=e.clientY;if(!cursor.classList.contains('is-on')){cx=tx;cy=ty}cursor.classList.add('is-on');cursor.classList.toggle('is-link',!!e.target.closest('a,button'));if(!cursorFrame)cursorFrame=requestAnimationFrame(moveCursor)},{passive:true});
+ document.documentElement.addEventListener('pointerleave',()=>cursor.classList.remove('is-on'));
+ document.addEventListener('click',e=>{if(!active()||!fine.matches||!e.target.closest('a,button')||(!e.clientX&&!e.clientY))return;const ring=document.createElement('i');ring.className='fx-click-ring';ring.setAttribute('aria-hidden','true');ring.style.left=e.clientX+'px';ring.style.top=e.clientY+'px';body.append(ring);setTimeout(()=>ring.remove(),600)});
+ for(const card of document.querySelectorAll('.art')){card.addEventListener('pointermove',e=>{if(!active()||!fine.matches||e.pointerType==='touch')return;const r=card.getBoundingClientRect();card.style.setProperty('--fx-rx',-((e.clientY-r.top)/r.height-.5)*7+'deg');card.style.setProperty('--fx-ry',((e.clientX-r.left)/r.width-.5)*7+'deg')});card.addEventListener('pointerleave',()=>{card.style.setProperty('--fx-rx','0deg');card.style.setProperty('--fx-ry','0deg')})}
+ for(const button of document.querySelectorAll('.button')){button.addEventListener('pointermove',e=>{if(!active()||!fine.matches||e.pointerType==='touch')return;const r=button.getBoundingClientRect();button.style.setProperty('--fx-x',((e.clientX-r.left)/r.width-.5)*8+'px');button.style.setProperty('--fx-y',((e.clientY-r.top)/r.height-.5)*6+'px')});button.addEventListener('pointerleave',()=>{button.style.setProperty('--fx-x','0px');button.style.setProperty('--fx-y','0px')})}
+ const canvas=document.createElement('canvas');canvas.className='fx-background';canvas.setAttribute('aria-hidden','true');hero.prepend(canvas);const ctx=canvas.getContext('2d');let width=0,height=0,dots=[],raf=0,last=0,visible=true;
+ function resize(){const r=hero.getBoundingClientRect();width=r.width;height=r.height;const dpr=Math.min(devicePixelRatio||1,1.5);canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);if(ctx)ctx.setTransform(dpr,0,0,dpr,0,0);dots=Array.from({length:width<650?14:28},()=>({x:Math.random()*width,y:Math.random()*height,r:Math.random()*1.2+.5,v:Math.random()*.12+.07}))}
+ function draw(t){raf=0;if(!ctx||!active()||!visible||document.hidden)return;const dt=Math.min((t-last)/16.67||1,2);last=t;ctx.clearRect(0,0,width,height);for(const p of dots){p.y-=p.v*dt;if(p.y<-3)p.y=height+3;ctx.beginPath();ctx.fillStyle='rgba(210,255,77,.34)';ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill()}raf=requestAnimationFrame(draw)}
+ function sync(){cancelAnimationFrame(raf);raf=0;cancelAnimationFrame(cursorFrame);cursorFrame=0;cursor.classList.remove('is-on');if(active()&&visible&&!document.hidden){last=performance.now();raf=requestAnimationFrame(draw)}else if(ctx)ctx.clearRect(0,0,width,height);if(!active()){document.querySelectorAll('.art').forEach(el=>{el.style.setProperty('--fx-rx','0deg');el.style.setProperty('--fx-ry','0deg')});document.querySelectorAll('.button').forEach(el=>{el.style.setProperty('--fx-x','0px');el.style.setProperty('--fx-y','0px')})}}
+ new IntersectionObserver(es=>{visible=es[0].isIntersecting;sync()},{threshold:0}).observe(hero);
+ new MutationObserver(sync).observe(body,{attributes:true,attributeFilter:['class']});
+ document.addEventListener('visibilitychange',sync);reduce.addEventListener('change',sync);fine.addEventListener('change',sync);new ResizeObserver(resize).observe(hero);resize();sync();
+})();
